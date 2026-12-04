@@ -47,7 +47,7 @@ fun CourseDetailScreen(
     course: CourseEntity,
     tasks: List<StudyTaskEntity>,
     onBack: () -> Unit,
-    onAddTask: (title: String, taskType: String, durationMinutes: Int) -> Unit,
+    onAddTask: (title: String, taskType: String, priority: String, durationMinutes: Int) -> Unit,
     onEditTask: (StudyTaskEntity) -> Unit,
     onToggleTask: (StudyTaskEntity) -> Unit,
     onDeleteTask: (StudyTaskEntity) -> Unit
@@ -135,7 +135,7 @@ fun CourseDetailScreen(
                                     textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                                 )
                                 Text(
-                                    text = "مدت زمان: ${task.durationMinutes} دقیقه",
+                                    text = "مدت زمان: ${task.durationMinutes} دقیقه • اولویت: ${task.priority}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -164,8 +164,8 @@ fun CourseDetailScreen(
             TaskFormDialog(
                 courseTitle = course.title,
                 onDismiss = { showAddDialog = false },
-                onConfirm = { title, type, minutes ->
-                    onAddTask(title, type, minutes)
+                onConfirm = { title, type, priority, minutes ->
+                    onAddTask(title, type, priority, minutes)
                 }
             )
         }
@@ -175,11 +175,12 @@ fun CourseDetailScreen(
                 courseTitle = course.title,
                 existingTask = editingTask,
                 onDismiss = { taskToEdit = null },
-                onConfirm = { newTitle, newType, newMinutes ->
+                onConfirm = { newTitle, newType, newPriority, newMinutes ->
                     onEditTask(
                         editingTask.copy(
                             title = newTitle,
                             taskType = newType,
+                            priority = newPriority,
                             durationMinutes = newMinutes
                         )
                     )

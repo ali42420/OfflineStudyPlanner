@@ -25,13 +25,15 @@ fun TaskFormDialog(
     courseTitle: String,
     existingTask: StudyTaskEntity? = null,
     onDismiss: () -> Unit,
-    onConfirm: (title: String, taskType: String, durationMinutes: Int) -> Unit
+    onConfirm: (title: String, taskType: String, priority: String, durationMinutes: Int) -> Unit
 ) {
     var title by remember { mutableStateOf(existingTask?.title ?: "") }
     var selectedType by remember { mutableStateOf(existingTask?.taskType ?: "تمرین") }
+    var selectedPriority by remember { mutableStateOf(existingTask?.priority ?: "عادی") }
     var durationText by remember { mutableStateOf(existingTask?.durationMinutes?.toString() ?: "45") }
 
     val taskTypes = listOf("تمرین", "پروژه", "امتحان")
+    val priorities = listOf("کم", "عادی", "زیاد")
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -39,7 +41,7 @@ fun TaskFormDialog(
             Text(text = if (existingTask == null) "افزودن برنامه به $courseTitle" else "ویرایش برنامه")
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(text = "نوع فعالیت:")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -50,6 +52,19 @@ fun TaskFormDialog(
                             selected = selectedType == type,
                             onClick = { selectedType = type },
                             label = { Text(type) }
+                        )
+                    }
+                }
+                Text(text = "اولویت:")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    priorities.forEach { priority ->
+                        FilterChip(
+                            selected = selectedPriority == priority,
+                            onClick = { selectedPriority = priority },
+                            label = { Text(priority) }
                         )
                     }
                 }
@@ -79,7 +94,7 @@ fun TaskFormDialog(
                 onClick = {
                     val minutes = durationText.toIntOrNull() ?: 0
                     if (title.isNotBlank() && minutes > 0) {
-                        onConfirm(title, selectedType, minutes)
+                        onConfirm(title, selectedType, selectedPriority, minutes)
                         onDismiss()
                     }
                 }

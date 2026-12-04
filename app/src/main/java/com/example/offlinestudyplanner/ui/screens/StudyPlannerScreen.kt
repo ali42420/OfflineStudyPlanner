@@ -77,12 +77,13 @@ fun StudyPlannerApp(viewModel: StudyViewModel) {
                 course = course,
                 tasks = courseTasks,
                 onBack = { navController.popBackStack() },
-                onAddTask = { title, type, minutes ->
+                onAddTask = { title, type, priority, minutes ->
                     viewModel.addTask(
                         courseId = course.id,
                         title = title,
                         subject = course.title,
                         taskType = type,
+                        priority = priority,
                         durationMinutes = minutes
                     )
                 },
@@ -134,7 +135,6 @@ fun CoursesListScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // کارت خلاصه وضعیت کل درس‌ها (به‌روزرسانی خودکار با تغییر کارها)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(

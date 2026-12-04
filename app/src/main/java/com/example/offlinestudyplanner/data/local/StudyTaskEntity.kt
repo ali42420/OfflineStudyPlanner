@@ -10,7 +10,8 @@ data class StudyTaskEntity(
     val courseId: Int = 1,
     val title: String,
     val subject: String,
-    val taskType: String = "تمرین", // تمرین، پروژه، امتحان
+    val taskType: String = "تمرین",
+    val priority: String = "عادی", // کم، عادی، زیاد
     val durationMinutes: Int,
     val isCompleted: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()

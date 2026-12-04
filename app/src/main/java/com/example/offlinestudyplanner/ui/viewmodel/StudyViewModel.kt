@@ -58,7 +58,14 @@ class StudyViewModel(
         }
     }
 
-    fun addTask(courseId: Int, title: String, subject: String, taskType: String, durationMinutes: Int) {
+    fun addTask(
+        courseId: Int,
+        title: String,
+        subject: String,
+        taskType: String,
+        priority: String,
+        durationMinutes: Int
+    ) {
         if (title.isBlank() || durationMinutes <= 0) return
         viewModelScope.launch {
             repository.insertTask(
@@ -67,6 +74,7 @@ class StudyViewModel(
                     title = title.trim(),
                     subject = subject.trim(),
                     taskType = taskType,
+                    priority = priority,
                     durationMinutes = durationMinutes
                 )
             )
