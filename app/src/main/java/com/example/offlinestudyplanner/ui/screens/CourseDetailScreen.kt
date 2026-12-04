@@ -25,6 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -32,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +45,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.offlinestudyplanner.data.local.CourseEntity
 import com.example.offlinestudyplanner.data.local.StudyTaskEntity
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,20 +53,24 @@ fun CourseDetailScreen(
     course: CourseEntity,
     tasks: List<StudyTaskEntity>,
     onBack: () -> Unit,
-    onAddTask: (title: String, taskType: String, priority: String, durationMinutes: Int) -> Unit,
-    onEditTask: (StudyTaskEntity) -> Unit,
+    onTryAddTask: suspend (title: String, taskType: String, priority: String, durationMinutes: Int) -> String?,
+    onTryEditTask: suspend (StudyTaskEntity) -> String?,
     onToggleTask: (StudyTaskEntity) -> Unit,
-    onDeleteTask: (StudyTaskEntity) -> Unit
+    onDeleteTask: (StudyTaskEntity) -> Unit,
+    onRestoreTask: (StudyTaskEntity) -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var taskToEdit by remember { mutableStateOf<StudyTaskEntity?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text(text = course.title, style = MaterialTheme.typography.titleMedium)
+                        Text(text = "${course.code} - ${course.title}", style = MaterialTheme.typography.titleMedium)
                         Text(text = course.instructor, style = MaterialTheme.typography.bodySmall)
                     }
                 },
@@ -77,7 +87,7 @@ fun CourseDetailScreen(
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "افزودن مورد جدید")
+                Icon(Icons.Default.Add, contentDescription = "افزودن کار")
             }
         }
     ) { innerPadding ->
@@ -89,7 +99,7 @@ fun CourseDetailScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "برای این درس هنوز تمرین، پروژه یا امتحانی ثبت نشده است.",
+                    text = "برای این درس هنوز کاری ثبت نشده است.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -104,58 +114,25 @@ fun CourseDetailScreen(
                 contentPadding = PaddingValues(bottom = 80.dp)
             ) {
                 items(tasks, key = { it.id }) { task ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = task.isCompleted,
-                                onCheckedChange = { onToggleTask(task) }
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                AssistChip(
-                                    onClick = {},
-                                    label = { Text(task.taskType) }
+                    TaskCardItem(
+                        task = task,
+                        courseName = null,
+                        onToggle = { onToggleTask(task) },
+                        onEdit = { taskToEdit = task },
+                        onDelete = {
+                            onDeleteTask(task)
+                            scope.launch {
+                                val result = snackbarHostState.showSnackbar(
+                                    message = "«${task.title}» حذف شد.",
+                                    actionLabel = "بازگردانی",
+                                    duration = SnackbarDuration.Long
                                 )
-                                Text(
-                                    text = task.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
-                                )
-                                Text(
-                                    text = "مدت زمان: ${task.durationMinutes} دقیقه • اولویت: ${task.priority}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(onClick = { taskToEdit = task }) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = "ویرایش",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            IconButton(onClick = { onDeleteTask(task) }) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = "حذف",
-                                    tint = MaterialTheme.colorScheme.error
-                                )
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    onRestoreTask(task)
+                                }
                             }
                         }
-                    }
+                    )
                 }
             }
         }
@@ -165,7 +142,7 @@ fun CourseDetailScreen(
                 courseTitle = course.title,
                 onDismiss = { showAddDialog = false },
                 onConfirm = { title, type, priority, minutes ->
-                    onAddTask(title, type, priority, minutes)
+                    onTryAddTask(title, type, priority, minutes)
                 }
             )
         }
@@ -176,7 +153,7 @@ fun CourseDetailScreen(
                 existingTask = editingTask,
                 onDismiss = { taskToEdit = null },
                 onConfirm = { newTitle, newType, newPriority, newMinutes ->
-                    onEditTask(
+                    onTryEditTask(
                         editingTask.copy(
                             title = newTitle,
                             taskType = newType,
@@ -186,6 +163,75 @@ fun CourseDetailScreen(
                     )
                 }
             )
+        }
+    }
+}
+
+@Composable
+fun TaskCardItem(
+    task: StudyTaskEntity,
+    courseName: String?,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = task.isCompleted,
+                onCheckedChange = { onToggle() }
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AssistChip(onClick = {}, label = { Text(task.taskType) })
+                    AssistChip(onClick = {}, label = { Text("اولویت: ${task.priority}") })
+                }
+                Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                )
+                if (courseName != null) {
+                    Text(
+                        text = "درس: $courseName (${task.courseId})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Text(
+                    text = "شناسه: #${task.id} • مدت: ${task.durationMinutes} دقیقه",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onEdit) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "ویرایش",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "حذف",
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
         }
     }
 }

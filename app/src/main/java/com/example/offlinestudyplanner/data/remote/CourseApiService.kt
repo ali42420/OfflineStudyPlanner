@@ -1,65 +1,69 @@
 package com.example.offlinestudyplanner.data.remote
 
-import kotlinx.serialization.Serializable
-import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
-import retrofit2.Retrofit
-import retrofit2.converter.kotlinx.serialization.asConverterFactory
-import retrofit2.http.GET
-import kotlinx.serialization.json.Json
+import kotlinx.coroutines.delay
+import java.io.IOException
 
-@Serializable
 data class CourseDto(
-    val id: Int,
+    val id: String,
+    val code: String,
     val title: String,
     val instructor: String,
     val credits: Int
 )
 
-interface CourseApiService {
-    @GET("courses")
-    suspend fun getCourses(): List<CourseDto>
-}
+class MockCourseServer {
+    var simulateNetworkError: Boolean = false
+    var simulateServerUpdate: Boolean = false
 
-// سرور ساختگی (Mock Server) که پاسخ JSON لیست درس‌ها را شبیه‌سازی می‌کند
-class MockCourseInterceptor : Interceptor {
-    override fun intercept(chain: Interceptor.Chain): Response {
-        val mockJson = """
-            [
-              {"id": 1, "title": "مهندسی نرم‌افزار", "instructor": "دکتر رضایی", "credits": 3},
-              {"id": 2, "title": "مدارهای الکتریکی", "instructor": "دکتر کریمی", "credits": 3},
-              {"id": 3, "title": "هوش مصنوعی و محاسباتی", "instructor": "دکتر محمدی", "credits": 3},
-              {"id": 4, "title": "برنامه‌سازی موبایل (اندروید)", "instructor": "مهندس احمدی", "credits": 2}
-            ]
-        """.trimIndent()
+    suspend fun fetchCourses(): List<CourseDto> {
+        delay(1000) // شبیه‌سازی تأخیر شبکه حدود ۱ ثانیه
+        if (simulateNetworkError) {
+            throw IOException("خطا در اتصال به سرور. لطفاً شبکه را بررسی کنید.")
+        }
 
-        return Response.Builder()
-            .code(200)
-            .message("OK")
-            .request(chain.request())
-            .protocol(Protocol.HTTP_1_1)
-            .body(mockJson.toResponseBody("application/json".toMediaType()))
-            .build()
-    }
-}
+        val baseCourses = mutableListOf(
+            CourseDto(
+                id = "DB-310",
+                code = "DB-310",
+                title = if (simulateServerUpdate) "پایگاه‌داده‌های پیشرفته" else "پایگاه‌داده‌ها",
+                instructor = "دکتر رضایی",
+                credits = 3
+            ),
+            CourseDto(
+                id = "SE-320",
+                code = "SE-320",
+                title = "مهندسی نرم‌افزار",
+                instructor = "دکتر کریمی",
+                credits = 3
+            ),
+            CourseDto(
+                id = "OS-330",
+                code = "OS-330",
+                title = "سیستم‌های عامل",
+                instructor = "دکتر محمدی",
+                credits = 3
+            ),
+            CourseDto(
+                id = "CN-335",
+                code = "CN-335",
+                title = "شبکه‌های کامپیوتری",
+                instructor = "مهندس احمدی",
+                credits = 3
+            )
+        )
 
-object MockCourseRetrofit {
-    private val json = Json { ignoreUnknownKeys = true }
+        if (simulateServerUpdate) {
+            baseCourses.add(
+                CourseDto(
+                    id = "AI-340",
+                    code = "AI-340",
+                    title = "هوش مصنوعی",
+                    instructor = "دکتر علوی",
+                    credits = 3
+                )
+            )
+        }
 
-    private val client = OkHttpClient.Builder()
-        .addInterceptor(MockCourseInterceptor())
-        .build()
-
-    val api: CourseApiService by lazy {
-        Retrofit.Builder()
-            .baseUrl("https://mock.university.local/")
-            .client(client)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-            .create(CourseApiService::class.java)
+        return baseCourses
     }
 }

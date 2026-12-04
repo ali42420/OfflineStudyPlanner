@@ -13,8 +13,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.offlinestudyplanner.data.local.AppDatabase
-import com.example.offlinestudyplanner.data.remote.MockCourseRetrofit
-import com.example.offlinestudyplanner.data.remote.RetrofitInstance
 import com.example.offlinestudyplanner.data.repository.StudyRepository
 import com.example.offlinestudyplanner.ui.screens.StudyPlannerApp
 import com.example.offlinestudyplanner.ui.theme.OfflineStudyPlannerTheme
@@ -28,10 +26,9 @@ class MainActivity : ComponentActivity() {
 
         val database = AppDatabase.getDatabase(applicationContext)
         val repository = StudyRepository(
+            context = applicationContext,
             courseDao = database.courseDao(),
-            studyTaskDao = database.studyTaskDao(),
-            courseApiService = MockCourseRetrofit.api,
-            quoteApiService = RetrofitInstance.api
+            studyTaskDao = database.studyTaskDao()
         )
         val viewModelFactory = StudyViewModelFactory(repository)
 

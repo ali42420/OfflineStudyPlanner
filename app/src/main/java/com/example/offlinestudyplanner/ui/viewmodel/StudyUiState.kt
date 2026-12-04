@@ -2,20 +2,16 @@ package com.example.offlinestudyplanner.ui.viewmodel
 
 import com.example.offlinestudyplanner.data.local.CourseEntity
 import com.example.offlinestudyplanner.data.local.StudyTaskEntity
-import com.example.offlinestudyplanner.data.remote.QuoteResponse
 
 data class StudyUiState(
     val courses: List<CourseEntity> = emptyList(),
-    val tasks: List<StudyTaskEntity> = emptyList(),
-    val quote: QuoteResponse = QuoteResponse(
-        content = "در حال بارگذاری...",
-        author = ""
-    ),
-    val isLoadingQuote: Boolean = false
-) {
-    val totalMinutes: Int
-        get() = tasks.sumOf { it.durationMinutes }
-
-    val completedMinutes: Int
-        get() = tasks.filter { it.isCompleted }.sumOf { it.durationMinutes }
-}
+    val allTasks: List<StudyTaskEntity> = emptyList(),
+    val filteredTasks: List<StudyTaskEntity> = emptyList(),
+    val isLoading: Boolean = false,
+    val lastSyncTime: String? = null,
+    val errorMessage: String? = null,
+    val simulateNetworkError: Boolean = false,
+    val simulateServerUpdate: Boolean = false,
+    val searchQuery: String = "",
+    val onlyOpenTasks: Boolean = false
+)

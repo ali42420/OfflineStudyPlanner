@@ -7,11 +7,11 @@ import androidx.room.PrimaryKey
 data class StudyTaskEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
-    val courseId: Int = 1,
+    val courseId: String = "DB-310",
     val title: String,
     val subject: String,
     val taskType: String = "تمرین",
-    val priority: String = "عادی", // کم، عادی، زیاد
+    val priority: String = "عادی",
     val durationMinutes: Int,
     val isCompleted: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
