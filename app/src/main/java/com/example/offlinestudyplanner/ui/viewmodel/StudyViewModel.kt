@@ -20,11 +20,13 @@ class StudyViewModel(
     private val _isLoadingQuote = MutableStateFlow(false)
 
     val uiState: StateFlow<StudyUiState> = combine(
+        repository.allCourses,
         repository.allTasks,
         _quoteState,
         _isLoadingQuote
-    ) { tasks, quote, isLoading ->
+    ) { courses, tasks, quote, isLoading ->
         StudyUiState(
+            courses = courses,
             tasks = tasks,
             quote = quote,
             isLoadingQuote = isLoading
@@ -36,7 +38,16 @@ class StudyViewModel(
     )
 
     init {
+        viewModelScope.launch {
+            repository.syncCoursesFromMockServer()
+        }
         refreshQuote()
+    }
+
+    fun refreshCourses() {
+        viewModelScope.launch {
+            repository.syncCoursesFromMockServer()
+        }
     }
 
     fun refreshQuote() {
@@ -47,16 +58,25 @@ class StudyViewModel(
         }
     }
 
-    fun addTask(title: String, subject: String, durationMinutes: Int) {
-        if (title.isBlank() || subject.isBlank() || durationMinutes <= 0) return
+    fun addTask(courseId: Int, title: String, subject: String, taskType: String, durationMinutes: Int) {
+        if (title.isBlank() || durationMinutes <= 0) return
         viewModelScope.launch {
             repository.insertTask(
                 StudyTaskEntity(
+                    courseId = courseId,
                     title = title.trim(),
                     subject = subject.trim(),
+                    taskType = taskType,
                     durationMinutes = durationMinutes
                 )
             )
+        }
+    }
+
+    fun editTask(updatedTask: StudyTaskEntity) {
+        if (updatedTask.title.isBlank() || updatedTask.durationMinutes <= 0) return
+        viewModelScope.launch {
+            repository.updateTask(updatedTask)
         }
     }
 

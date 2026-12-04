@@ -13,9 +13,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.offlinestudyplanner.data.local.AppDatabase
+import com.example.offlinestudyplanner.data.remote.MockCourseRetrofit
 import com.example.offlinestudyplanner.data.remote.RetrofitInstance
 import com.example.offlinestudyplanner.data.repository.StudyRepository
-import com.example.offlinestudyplanner.ui.screens.StudyPlannerScreen
+import com.example.offlinestudyplanner.ui.screens.StudyPlannerApp
 import com.example.offlinestudyplanner.ui.theme.OfflineStudyPlannerTheme
 import com.example.offlinestudyplanner.ui.viewmodel.StudyViewModel
 import com.example.offlinestudyplanner.ui.viewmodel.StudyViewModelFactory
@@ -27,21 +28,22 @@ class MainActivity : ComponentActivity() {
 
         val database = AppDatabase.getDatabase(applicationContext)
         val repository = StudyRepository(
+            courseDao = database.courseDao(),
             studyTaskDao = database.studyTaskDao(),
+            courseApiService = MockCourseRetrofit.api,
             quoteApiService = RetrofitInstance.api
         )
         val viewModelFactory = StudyViewModelFactory(repository)
 
         setContent {
             OfflineStudyPlannerTheme {
-                // راست‌به‌چپ کردن کل رابط کاربری برای زبان فارسی
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
                         val viewModel: StudyViewModel = viewModel(factory = viewModelFactory)
-                        StudyPlannerScreen(viewModel = viewModel)
+                        StudyPlannerApp(viewModel = viewModel)
                     }
                 }
             }

@@ -1,7 +1,7 @@
 package com.example.offlinestudyplanner.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,19 +10,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,39 +28,103 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.example.offlinestudyplanner.data.local.StudyTaskEntity
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.offlinestudyplanner.data.local.CourseEntity
 import com.example.offlinestudyplanner.ui.viewmodel.StudyViewModel
+
+@Composable
+fun StudyPlannerApp(viewModel: StudyViewModel) {
+    val navController = rememberNavController()
+    val uiState by viewModel.uiState.collectAsState()
+
+    NavHost(navController = navController, startDestination = "courses_list") {
+        composable("courses_list") {
+            CoursesListScreen(
+                courses = uiState.courses,
+                allTasksCount = { courseId ->
+                    uiState.tasks.count { it.courseId == courseId }
+                },
+                completedTasksCount = { courseId ->
+                    uiState.tasks.count { it.courseId == courseId && it.isCompleted }
+                },
+                totalMinutes = uiState.totalMinutes,
+                completedMinutes = uiState.completedMinutes,
+                onRefreshCourses = { viewModel.refreshCourses() },
+                onCourseClick = { courseId ->
+                    navController.navigate("course_detail/$courseId")
+                }
+            )
+        }
+
+        composable(
+            route = "course_detail/{courseId}",
+            arguments = listOf(navArgument("courseId") { type = NavType.IntType })
+        ) { backStackEntry ->
+            val courseId = backStackEntry.arguments?.getInt("courseId") ?: 1
+            val course = uiState.courses.find { it.id == courseId }
+                ?: CourseEntity(courseId, "درس", "", 3)
+            val courseTasks = uiState.tasks.filter { it.courseId == courseId }
+
+            CourseDetailScreen(
+                course = course,
+                tasks = courseTasks,
+                onBack = { navController.popBackStack() },
+                onAddTask = { title, type, minutes ->
+                    viewModel.addTask(
+                        courseId = course.id,
+                        title = title,
+                        subject = course.title,
+                        taskType = type,
+                        durationMinutes = minutes
+                    )
+                },
+                onEditTask = { updatedTask ->
+                    viewModel.editTask(updatedTask)
+                },
+                onToggleTask = { task ->
+                    viewModel.toggleTaskCompletion(task)
+                },
+                onDeleteTask = { task ->
+                    viewModel.deleteTask(task)
+                }
+            )
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StudyPlannerScreen(
-    viewModel: StudyViewModel
+fun CoursesListScreen(
+    courses: List<CourseEntity>,
+    allTasksCount: (Int) -> Int,
+    completedTasksCount: (Int) -> Int,
+    totalMinutes: Int,
+    completedMinutes: Int,
+    onRefreshCourses: () -> Unit,
+    onCourseClick: (Int) -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    var showAddDialog by remember { mutableStateOf(false) }
-
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("برنامه‌ریز مطالعه آفلاین") },
+                title = { Text("برنامه‌ریز درسی آفلاین") },
+                actions = {
+                    IconButton(onClick = onRefreshCourses) {
+                        Icon(Icons.Default.Refresh, contentDescription = "دریافت مجدد درس‌ها")
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "افزودن برنامه")
-            }
         }
     ) { innerPadding ->
         Column(
@@ -75,181 +134,86 @@ fun StudyPlannerScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // کارت جمله انگیزشی
-            QuoteCard(
-                content = uiState.quote.content,
-                author = uiState.quote.author,
-                isLoading = uiState.isLoadingQuote,
-                onRefresh = { viewModel.refreshQuote() }
-            )
-
-            // کارت آمار مطالعه
-            SummaryCard(
-                completedMinutes = uiState.completedMinutes,
-                totalMinutes = uiState.totalMinutes
-            )
-
-            // لیست برنامه‌های مطالعه
-            if (uiState.tasks.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+            // کارت خلاصه وضعیت کل درس‌ها (به‌روزرسانی خودکار با تغییر کارها)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "هنوز برنامه‌ای ثبت نشده است.\nروی دکمه + بزنید.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "مجموع مطالعه انجام‌شده",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "$completedMinutes از $totalMinutes دقیقه",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 80.dp)
-                ) {
-                    items(uiState.tasks, key = { it.id }) { task ->
-                        StudyTaskItem(
-                            task = task,
-                            onToggleComplete = { viewModel.toggleTaskCompletion(task) },
-                            onDelete = { viewModel.deleteTask(task) }
-                        )
+            }
+
+            Text(
+                text = "فهرست درس‌های ترم (برای مدیریت تمرین‌ها کلیک کنید):",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                items(courses, key = { it.id }) { course ->
+                    val total = allTasksCount(course.id)
+                    val done = completedTasksCount(course.id)
+
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onCourseClick(course.id) },
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = course.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "${course.instructor} • ${course.credits} واحد",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "تکالیف و امتحانات: $done از $total انجام شده",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = "ورود به درس"
+                            )
+                        }
                     }
                 }
-            }
-        }
-
-        if (showAddDialog) {
-            AddTaskDialog(
-                onDismiss = { showAddDialog = false },
-                onConfirm = { title, subject, minutes ->
-                    viewModel.addTask(title, subject, minutes)
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuoteCard(
-    content: String,
-    author: String,
-    isLoading: Boolean,
-    onRefresh: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "سخن روز",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                IconButton(onClick = onRefresh, enabled = !isLoading) {
-                    if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Default.Refresh, contentDescription = "به‌روزرسانی جمله")
-                    }
-                }
-            }
-            Text(
-                text = "«$content»",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            if (author.isNotBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "- $author",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SummaryCard(
-    completedMinutes: Int,
-    totalMinutes: Int
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "پیشرفت مطالعه امروز",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "$completedMinutes از $totalMinutes دقیقه",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-}
-
-@Composable
-private fun StudyTaskItem(
-    task: StudyTaskEntity,
-    onToggleComplete: () -> Unit,
-    onDelete: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Checkbox(
-                checked = task.isCompleted,
-                onCheckedChange = { onToggleComplete() }
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 8.dp)
-            ) {
-                Text(
-                    text = task.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
-                )
-                Text(
-                    text = "${task.subject} • ${task.durationMinutes} دقیقه",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "حذف برنامه",
-                    tint = MaterialTheme.colorScheme.error
-                )
             }
         }
     }
